@@ -1,0 +1,31 @@
+# Configuração do ticket-service (MS1)
+server:
+  port: 9001
+
+spring:
+  datasource:
+    # Banco H2 em arquivo, exclusivo deste serviço. A pasta "dados" nasce no diretório de execução.
+    url: jdbc:h2:file:./dados/ticket-service;DB_CLOSE_ON_EXIT=FALSE
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  kafka:
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+        delivery.timeout.ms: 15000
+        request.timeout.ms: 5000
+        max.block.ms: 5000
+
+orbita:
+  triagem:
+    topicos:
+      tecnico: chamado-tecnico
+      financeiro: chamado-financeiro
+      particoes: 3
+      fator-de-replicacao: 1
+    outbox:
+      intervalo-ms: 500
+      tamanho-do-lote: 50
+      timeout-de-envio-ms: 6000

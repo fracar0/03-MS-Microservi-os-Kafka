@@ -1,0 +1,22 @@
+server:
+  port: 9000
+
+spring:
+  application:
+    name: config-server
+  profiles:
+    active: native
+  cloud:
+    config:
+      server:
+        native:
+          # Por padrão as configurações ficam dentro do próprio módulo (pasta "repositorio").
+          # Para apontar para uma pasta externa basta definir CONFIG_REPOSITORIO,
+          # por exemplo CONFIG_REPOSITORIO=file:/opt/orbita/configuracoes/
+          search-locations: ${CONFIG_REPOSITORIO:classpath:/repositorio/}
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

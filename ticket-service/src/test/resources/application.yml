@@ -1,0 +1,42 @@
+# Configuração usada SOMENTE nos testes. Ela substitui o application.yml principal,
+# então os testes não dependem do config-server em execução.
+spring:
+  application:
+    name: ticket-service
+  cloud:
+    config:
+      enabled: false
+      import-check:
+        enabled: false
+  datasource:
+    url: jdbc:h2:mem:ticket-teste;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  kafka:
+    bootstrap-servers: ${spring.embedded.kafka.brokers}
+    producer:
+      acks: all
+      properties:
+        enable.idempotence: true
+        delivery.timeout.ms: 10000
+        request.timeout.ms: 5000
+        max.block.ms: 5000
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+
+orbita:
+  triagem:
+    topicos:
+      tecnico: chamado-tecnico
+      financeiro: chamado-financeiro
+      particoes: 3
+      fator-de-replicacao: 1
+    outbox:
+      intervalo-ms: 100
+      tamanho-do-lote: 50
+      timeout-de-envio-ms: 5000

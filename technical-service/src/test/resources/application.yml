@@ -1,0 +1,40 @@
+# Configuração usada SOMENTE nos testes. Ela substitui o application.yml principal,
+# então os testes não dependem do config-server em execução.
+spring:
+  application:
+    name: technical-service
+  cloud:
+    config:
+      enabled: false
+      import-check:
+        enabled: false
+  datasource:
+    url: jdbc:h2:mem:tecnico-teste;DB_CLOSE_DELAY=-1
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  kafka:
+    bootstrap-servers: ${spring.embedded.kafka.brokers}
+    consumer:
+      group-id: technical-service-teste
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+    producer:
+      acks: all
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+
+orbita:
+  tecnico:
+    topico-entrada: chamado-tecnico
+    particoes: 3
+    fator-de-replicacao: 1
+    retentativas:
+      maximo: 3
+      intervalo-inicial-ms: 50
+      multiplicador: 2.0
+      intervalo-maximo-ms: 200

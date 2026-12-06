@@ -1,0 +1,31 @@
+# Configuração do financial-service (MS3)
+server:
+  port: 9003
+
+spring:
+  datasource:
+    url: jdbc:h2:file:./dados/financial-service;DB_CLOSE_ON_EXIT=FALSE
+    username: sa
+    password:
+    driver-class-name: org.h2.Driver
+  kafka:
+    consumer:
+      group-id: financial-service
+      auto-offset-reset: earliest
+      enable-auto-commit: false
+      properties:
+        max.poll.interval.ms: 300000
+    producer:
+      # Usado apenas para publicar mensagens problemáticas no tópico de mensagens mortas (DLT).
+      acks: all
+
+orbita:
+  financeiro:
+    topico-entrada: chamado-financeiro
+    particoes: 3
+    fator-de-replicacao: 1
+    retentativas:
+      maximo: 3
+      intervalo-inicial-ms: 500
+      multiplicador: 2.0
+      intervalo-maximo-ms: 4000

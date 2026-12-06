@@ -1,0 +1,20 @@
+# Configuração compartilhada por TODOS os serviços clientes.
+# O endereço do Kafka fica aqui para que exista um único lugar a mudar.
+spring:
+  kafka:
+    bootstrap-servers: localhost:9092
+  jpa:
+    open-in-view: false
+    hibernate:
+      ddl-auto: validate
+  flyway:
+    enabled: true
+  h2:
+    console:
+      enabled: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health

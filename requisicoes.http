@@ -1,0 +1,219 @@
+### =====================================================================
+### Órbita Telecom | Plataforma de Atendimento
+### Requisições de exemplo (IntelliJ/WebStorm "HTTP Client" ou extensão REST Client do VS Code).
+###
+### Antes: docker compose up -d, depois subir config-server, ticket-service,
+### technical-service e financial-service (veja o README).
+### O Kafka é assíncrono, então espere um ou dois segundos entre abrir um chamado
+### e consultá-lo no serviço do setor.
+### =====================================================================
+
+@ticket = http://localhost:9001
+@tecnico = http://localhost:9002
+@financeiro = http://localhost:9003
+@config = http://localhost:9000
+
+
+### ---------------------------------------------------------------------
+### 1) MS1 ticket-service | abrir chamados
+### ---------------------------------------------------------------------
+
+# @name abrirTecnico
+POST {{ticket}}/api/chamados
+Content-Type: application/json
+
+{
+  "nomeCliente": "Marina Alves",
+  "email": "marina.alves@exemplo.com",
+  "telefone": "(11) 91234-5678",
+  "categoria": "TECNICO",
+  "descricao": "Sem sinal de internet desde ontem à noite, a luz do modem está vermelha."
+}
+
+###
+
+# @name abrirFinanceiro
+POST {{ticket}}/api/chamados
+Content-Type: application/json
+
+{
+  "nomeCliente": "Caio Lima",
+  "email": "caio.lima@exemplo.com",
+  "telefone": "11987654321",
+  "categoria": "FINANCEIRO",
+  "descricao": "Fui cobrado duas vezes na fatura de novembro e quero o estorno."
+}
+
+
+### ---------------------------------------------------------------------
+### 2) MS1 ticket-service | consultar
+### ---------------------------------------------------------------------
+
+GET {{ticket}}/api/chamados/{{abrirTecnico.response.body.$.id}}
+
+###
+
+GET {{ticket}}/api/chamados
+
+### Filtros opcionais (extensão)
+GET {{ticket}}/api/chamados?categoria=FINANCEIRO&status=ABERTO
+
+###
+
+# O histórico mostra ABERTO e, depois da entrega ao Kafka, ENCAMINHADO.
+GET {{ticket}}/api/chamados/{{abrirTecnico.response.body.$.id}}/historico
+
+###
+
+# Fechamento (extensão, o enunciado não define como fechar um chamado). O corpo é opcional.
+POST {{ticket}}/api/chamados/{{abrirFinanceiro.response.body.$.id}}/fechamento
+Content-Type: application/json
+
+{
+  "motivo": "Estorno realizado na fatura de dezembro"
+}
+
+
+### ---------------------------------------------------------------------
+### 3) MS2 technical-service
+### ---------------------------------------------------------------------
+
+GET {{tecnico}}/api/chamados/tecnico
+
+###
+
+GET {{tecnico}}/api/chamados/tecnico/{{abrirTecnico.response.body.$.id}}
+
+###
+
+# Sem sinal, então a visita técnica é calculada como true.
+PUT {{tecnico}}/api/chamados/tecnico/{{abrirTecnico.response.body.$.id}}
+Content-Type: application/json
+
+{
+  "tipoConexao": "FIBRA",
+  "velocidadeContratada": 500,
+  "velocidadeInformada": 0,
+  "possuiSinal": false,
+  "enderecoInstalacao": "Rua das Acácias, 120, apto 42"
+}
+
+###
+
+# Filtro opcional (extensão)
+GET {{tecnico}}/api/chamados/tecnico?necessitaVisita=true
+
+###
+
+# Erro esperado, 400 DIAGNOSTICO_INCONSISTENTE (sem sinal exige velocidade informada 0).
+PUT {{tecnico}}/api/chamados/tecnico/{{abrirTecnico.response.body.$.id}}
+Content-Type: application/json
+
+{
+  "tipoConexao": "FIBRA",
+  "velocidadeContratada": 500,
+  "velocidadeInformada": 10,
+  "possuiSinal": false,
+  "enderecoInstalacao": "Rua das Acácias, 120"
+}
+
+
+### ---------------------------------------------------------------------
+### 4) MS3 financial-service
+### ---------------------------------------------------------------------
+
+GET {{financeiro}}/api/chamados/financeiro
+
+###
+
+GET {{financeiro}}/api/chamados/financeiro/{{abrirFinanceiro.response.body.$.id}}
+
+###
+
+# Fatura paga com atraso via PIX (as datas usam o formato yyyy-MM-dd).
+PUT {{financeiro}}/api/chamados/financeiro/{{abrirFinanceiro.response.body.$.id}}
+Content-Type: application/json
+
+{
+  "numeroFatura": "FAT-2026-001234",
+  "valorFatura": 129.90,
+  "dataVencimento": "2026-11-10",
+  "dataPagamento": "2026-11-12",
+  "formaPagamento": "PIX"
+}
+
+###
+
+# Fatura em aberto, sem dataPagamento nem formaPagamento.
+PUT {{financeiro}}/api/chamados/financeiro/{{abrirFinanceiro.response.body.$.id}}
+Content-Type: application/json
+
+{
+  "numeroFatura": "FAT-2026-001235",
+  "valorFatura": 129.90,
+  "dataVencimento": "2026-12-10"
+}
+
+###
+
+# Filtro opcional (extensão)
+GET {{financeiro}}/api/chamados/financeiro?pago=false
+
+###
+
+# Erro esperado, 400 CORPO_ILEGIVEL (CHEQUE não é uma forma de pagamento aceita).
+PUT {{financeiro}}/api/chamados/financeiro/{{abrirFinanceiro.response.body.$.id}}
+Content-Type: application/json
+
+{
+  "numeroFatura": "FAT-2026-001234",
+  "valorFatura": 129.90,
+  "dataVencimento": "2026-11-10",
+  "formaPagamento": "CHEQUE"
+}
+
+
+### ---------------------------------------------------------------------
+### 5) Erros de validação e de busca
+### ---------------------------------------------------------------------
+
+# 400 VALIDACAO_FALHOU, com a lista de campos inválidos.
+POST {{ticket}}/api/chamados
+Content-Type: application/json
+
+{
+  "nomeCliente": "",
+  "email": "isto-nao-e-email",
+  "telefone": "123",
+  "categoria": "TECNICO",
+  "descricao": ""
+}
+
+###
+
+# 404 CHAMADO_NAO_ENCONTRADO
+GET {{ticket}}/api/chamados/00000000-0000-0000-0000-000000000000
+
+###
+
+# 400 PARAMETRO_INVALIDO (o id não é um UUID)
+GET {{ticket}}/api/chamados/abc
+
+
+### ---------------------------------------------------------------------
+### 6) MS4 config-server | ver o que cada serviço recebe
+### ---------------------------------------------------------------------
+
+GET {{config}}/ticket-service/default
+
+###
+
+GET {{config}}/technical-service/default
+
+###
+
+GET {{config}}/financial-service/default
+
+###
+
+GET {{config}}/actuator/health
